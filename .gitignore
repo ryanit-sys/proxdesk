@@ -1,0 +1,11 @@
+/target/
+*.exe
+*.bak
+*.tmp
+*.zip
+*.png
+*.pem
+*.key
+clusters.json
+profiles.json
+layout.json
