@@ -1,5 +1,7 @@
 #![windows_subsystem = "windows"]
+mod connections;
 mod hostkeys;
+mod power;
 mod updates;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -31,7 +33,7 @@ struct Cluster {
 struct Target {
     #[serde(default)]
     profile: String,
-    ip: IpAddr,
+    ip: String,
     user: String,
     port: u16,
     key: String,
@@ -99,6 +101,9 @@ fn system(exe: &str) -> Command {
 }
 impl Cluster {
     fn get(&self, path: &str) -> R<Value> {
+        self.request(path, false)
+    }
+    fn request(&self, path: &str, post: bool) -> R<Value> {
         if !valid(&self.host) {
             return Err("Invalid host".into());
         }
@@ -106,6 +111,9 @@ impl Cluster {
         let mut cmd = system("curl.exe");
         cmd.arg("-q");
         self.tls.apply(&mut cmd)?;
+        if post {
+            cmd.args(["--data", ""]);
+        }
         let mut child = cmd
             .creation_flags(0x08000000)
             .args([
@@ -140,6 +148,11 @@ impl Cluster {
         }
         let raw = String::from_utf8(result.stdout)?;
         let (body, status) = raw.rsplit_once('\n').ok_or("Missing HTTP status")?;
+        if post && status == "403" {
+            return Err(
+                "HTTP 403 • Check VM.PowerMgmt on this VM for the API user and token.".into(),
+            );
+        }
         if status != "200" {
             return Err(format!("HTTP {status} • {path}").into());
         }
@@ -247,9 +260,7 @@ impl Drop for Session {
     }
 }
 fn start(t: Target, size: PtySize, auto: bool) -> R<Session> {
-    if !valid(&t.user) || t.port == 0 || t.ip.is_unspecified() {
-        return Err("Check the SSH address, port and username".into());
-    }
+    connections::validate(&t)?;
     let mut cmd = CommandBuilder::new(
         PathBuf::from(std::env::var("SystemRoot")?).join("System32/OpenSSH/ssh.exe"),
     );
@@ -273,7 +284,7 @@ fn start(t: Target, size: PtySize, auto: bool) -> R<Session> {
             return Err("SSH key not found".into());
         }
         cmd.arg("-i");
-        cmd.arg(&t.key);
+        cmd.arg(std::path::absolute(&t.key)?);
     }
 
     if auto && !t.profile.is_empty() {
@@ -372,6 +383,11 @@ fn size(v: &Value) -> PtySize {
     }
 }
 impl App {
+    fn register(&self, session: Session) -> Value {
+        let num = self.next.fetch_add(1, Ordering::Relaxed);
+        self.sessions.lock().unwrap().insert(num, session);
+        json!(num)
+    }
     fn dispatch(&self, v: Value) -> R<Value> {
         let op = field(&v, "op")?;
         if op == "layout" || op == "save_layout" {
@@ -383,7 +399,7 @@ impl App {
                     .and_then(|b| serde_json::from_slice(&b).ok())
                     .unwrap_or(json!({})));
             }
-            let layout = json!({"automatic":v["automatic"]!=false,"width":v["width"].as_u64().unwrap_or(320).clamp(230,1100),"font":v["font"].as_u64().unwrap_or(15).clamp(10,28),"collapsed":v["collapsed"]==true,"theme":if v["theme"]=="light"{"light"}else{"dark"}});
+            let layout = json!({"automatic":v["automatic"]!=false,"width":v["width"].as_u64().unwrap_or(320).clamp(230,1100),"font":v["font"].as_u64().unwrap_or(15).clamp(10,28),"collapsed":v["collapsed"]==true,"theme":desktop::Theme::read(&v["theme"]).key()});
             fs::create_dir_all(path.parent().unwrap())?;
             let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
             fs::write(&tmp, serde_json::to_vec(&layout)?)?;
@@ -536,6 +552,11 @@ impl App {
             }
             _ => (),
         }
+        if op == "open" && v["kind"] == "ssh" {
+            let target: Target = serde_json::from_value(v["target"].clone())?;
+            let session = start(target, size(&v), v["autoLogin"] == true)?;
+            return Ok(self.register(session));
+        }
         let c = self
             .clusters
             .lock()
@@ -545,6 +566,7 @@ impl App {
             .cloned()
             .ok_or("Cluster not found")?;
         match op {
+            "power" => power::run(&c, &v),
             "tree" => {
                 let vms = c.inventory()?;
                 let mut nodes: Vec<String> = vms.iter().map(|v| v.node.clone()).collect();
@@ -652,6 +674,10 @@ impl App {
             }
             "open" => {
                 let target: Target = serde_json::from_value(v["target"].clone())?;
+                target
+                    .ip
+                    .parse::<IpAddr>()
+                    .map_err(|_| "Enter a valid management IP address.")?;
                 let session = start(target.clone(), size(&v), v["autoLogin"] == true)?;
                 if v["save"] == true {
                     let mut cs = self.clusters.lock().unwrap();
@@ -670,9 +696,7 @@ impl App {
                     save(&tmp)?;
                     *cs = tmp;
                 }
-                let num = self.next.fetch_add(1, Ordering::Relaxed);
-                self.sessions.lock().unwrap().insert(num, session);
-                Ok(json!(num))
+                Ok(self.register(session))
             }
             _ => Err("Unknown request".into()),
         }

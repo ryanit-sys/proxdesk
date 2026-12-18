@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ProxDesk — Quản lý Proxmox và SSH trên Windows</title>
+<meta name="description" content="Lưu kết nối SSH trực tiếp, quản lý nhiều cụm Proxmox và chuyển giữa các tab terminal trên Windows.">
+<link rel="alternate" hreflang="vi" href="vi.html"><link rel="alternate" hreflang="en" href="index.html">
+<link rel="icon" href="icon.ico"><link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header><a class="brand" href="vi.html"><img src="icon.ico" alt="" width="34" height="34">ProxDesk</a><nav><a href="#features">Tính năng</a><a href="#setup">Bắt đầu</a><a href="https://github.com/ryanit-sys/proxdesk">GitHub ↗</a><a class="language" href="index.html" hreflang="en" lang="en">English</a></nav></header>
+<main>
+<section class="hero">
+<div class="intro">
+<small><i></i> WINDOWS X64 &nbsp; / &nbsp; VIẾT BẰNG RUST</small>
+<h1>SSH và<br>Proxmox.<br><em>Một cửa sổ.</em></h1>
+<p>Kết nối SSH trực tiếp đến máy chủ hoặc mở terminal từ cây Proxmox. Quản lý các phiên làm việc trong cùng một ứng dụng Windows.</p>
+<a class="cta" href="https://github.com/ryanit-sys/proxdesk/releases/latest/download/ProxDesk.exe"><svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M1 3 9 2v7H1zm10-1 8-1v8h-8zM1 11h8v7l-8-1zm10 0h8v8l-8-1z"/></svg>Tải cho Windows</a>
+<a class="notes" href="https://github.com/ryanit-sys/proxdesk/releases/latest">Ghi chú phiên bản ↗</a>
+</div>
+<div class="preview">
+<div class="window">
+<div class="head"><img src="icon.ico" width="18" alt="">ProxDesk<span>−　□　×</span></div>
+<div class="work">
+<aside><b>ProxDesk</b><div class="search">Find a node…</div><small>INFRASTRUCTURE</small>
+<strong>⌄　North</strong><div>└　pve-01</div><div class="on" id="web">●　101 web</div><div>　　102 api</div><strong>⌄　West</strong><div>└　pve-02</div><div id="db">●　201 db</div></aside>
+<div class="shell"><div class="tabs"><button aria-pressed="true">●　web · North</button><button aria-pressed="false">●　db · West</button></div>
+<pre id="term"><em>ops@web</em>:~$ uptime
+ 09:41:32 up 18 days, 2 users
+ load average: 0.04, 0.09, 0.07
+
+<em>ops@web</em>:~$ systemctl is-active nginx
+<em>active</em>
+
+<em>ops@web</em>:~$ <mark> </mark></pre>
+<pre id="second" hidden><em>ops@db</em>:~$ df -h /data
+Filesystem   Size  Used  Avail
+/dev/vdb1    240G   54G   186G
+
+<em>ops@db</em>:~$ hostname
+db
+
+<em>ops@db</em>:~$ <mark> </mark></pre></div></div>
+<footer>2 cụm　·　3 máy　·　2 phiên <span>SSH　 16 px</span></footer>
+</div><div class="caption">Bản minh họa　 /　 Thử chuyển tab</div>
+</div>
+</section>
+<section id="features"><small>KHÔNG GIAN LÀM VIỆC</small><h2>Từ danh sách máy đến phiên SSH</h2>
+<div class="grid">
+<article><em>01 / TÌM KIẾM</em><h3>Tìm trên nhiều cụm</h3><p>Duyệt các node Proxmox, máy ảo QEMU và container LXC. Tìm theo tên hoặc VMID và lấy địa chỉ IP tĩnh từ Cloud-Init.</p></article>
+<article><em>02 / KẾT NỐI</em><h3>Dùng lại hồ sơ đăng nhập</h3><p>Lưu kết nối SSH bằng tên máy hoặc IP. Nhấp đúp để đăng nhập lại bằng hồ sơ đã lưu. Windows DPAPI bảo vệ mật khẩu và token API theo tài khoản Windows của bạn.</p></article>
+<article><em>03 / CHUYỂN TAB</em><h3>Sắp xếp các phiên SSH</h3><p>Kéo thả để sắp xếp các tab SSH. Dùng Ctrl + Shift + 1–9 để chuyển tab. Nhấn Ctrl + Shift + H để xem bảng phím tắt.</p></article>
+</div></section>
+<section id="setup"><small>BẮT ĐẦU</small><h2>Mở phiên SSH đầu tiên</h2>
+<ol><li>Tải ProxDesk.exe vào thư mục bạn có quyền ghi. Ứng dụng yêu cầu Windows x64 có OpenSSH Client, curl, ConPTY và OpenGL.</li><li>Chọn <b>Add → SSH connection</b> rồi nhập địa chỉ máy chủ, tên đăng nhập và cổng SSH. Nếu dùng Proxmox, chọn <b>Add → Proxmox cluster</b> rồi nhập địa chỉ cụm và token API có quyền đọc.</li><li>Chọn <b>Connect</b> để mở tab SSH hoặc <b>Save only</b> để lưu kết nối. Đối chiếu dấu vân tay khóa máy chủ trước khi xác nhận tin cậy.</li></ol>
+<p>Cấu hình cập nhật tự động tại Settings → Updates. Xem <a href="https://github.com/ryanit-sys/proxdesk#readme">hướng dẫn đầy đủ ↗</a>.</p></section>
+</main>
+<footer class="end">ProxDesk · Dự án độc lập, không trực thuộc Proxmox Server Solutions GmbH.<a href="https://github.com/ryanit-sys/proxdesk/issues">Báo lỗi ↗</a></footer>
+<script>
+const tabs=document.querySelectorAll('button');
+tabs.forEach((button,i)=>button.onclick=()=>{tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));document.querySelector('#web').classList.toggle('on',!i);document.querySelector('#db').classList.toggle('on',!!i);document.querySelector('#term').hidden=!!i;document.querySelector('#second').hidden=!i;});
+</script></body></html>

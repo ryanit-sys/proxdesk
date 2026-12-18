@@ -2,3 +2,8 @@
 @media(max-width:980px){.hero,.grid{grid-template-columns:1fr;gap:36px}.hero{max-width:680px}h1{font-size:clamp(46px,10vw,74px)}.intro p{max-width:520px}.window{font-size:13px}.grid{gap:18px}}
 @media(max-width:600px){nav{gap:14px;font-size:13px}nav a:first-child{display:none}.brand{font-size:20px}.window{font-size:clamp(9px,2.5vw,12px)}aside{padding:6px}pre{padding:.8em;font-size:.93em}.caption{font-size:10px}button{padding:.75em}.notes{margin-left:0;display:block}section:not(.hero),.end{padding:36px 0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.language{border:1px solid #365161;border-radius:8px;padding:5px 10px;color:#62ebcc;white-space:nowrap}
+html[lang=vi] h1{font-size:clamp(44px,5.1vw,74px);line-height:1.16}
+html[lang=vi] h2,html[lang=vi] h3{line-height:1.24}
+@media(max-width:650px){nav{gap:10px}nav a:nth-child(2){display:none}.language{padding:4px 7px}}
+@media(max-width:390px){nav a:nth-child(3){display:none}}

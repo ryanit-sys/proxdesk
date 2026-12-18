@@ -59,7 +59,8 @@ impl Tab {
             },
         )
     }
-    fn draw(&mut self, ui: &mut Ui, api: &App, font: f32, light: bool) {
+    fn draw(&mut self, ui: &mut Ui, api: &App, font: f32, theme: Theme) {
+        let light = theme == Theme::Light;
         let f = FontId::monospace(font);
         let w = ui.fonts(|fonts| fonts.glyph_width(&f, 'M'));
         let h = ui.fonts(|fonts| fonts.row_height(&f)).ceil() + 1.;
@@ -129,11 +130,7 @@ impl Tab {
         }
         let scr = self.screen.screen();
         let painter = ui.painter_at(area);
-        let (fg, bg) = if light {
-            (rgb(0x193046), Color32::WHITE)
-        } else {
-            (rgb(0xd5e3f5), rgb(0x0b111b))
-        };
+        let (fg, bg) = theme.terminal();
         painter.rect_filled(area, 0., bg);
         for r in 0..rows {
             for c in 0..cols {
@@ -163,7 +160,11 @@ impl Tab {
                     std::mem::swap(&mut ink, &mut fill)
                 }
                 if sel {
-                    fill = rgb(if light { 0xbad8fb } else { 0x385576 })
+                    fill = rgb(match theme {
+                        Theme::Dark => 0x47474b,
+                        Theme::Navy => 0x385576,
+                        Theme::Light => 0xbad8fb,
+                    })
                 }
                 if cursor {
                     fill = accent(light);
@@ -197,6 +198,76 @@ impl Tab {
 }
 fn rgb(x: u32) -> Color32 {
     Color32::from_rgb((x >> 16) as u8, (x >> 8) as u8, x as u8)
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Theme {
+    Dark,
+    Navy,
+    Light,
+}
+impl Theme {
+    pub(super) fn read(value: &Value) -> Self {
+        match value.as_str() {
+            Some("light") => Self::Light,
+            Some("navy") => Self::Navy,
+            _ => Self::Dark,
+        }
+    }
+    pub(super) fn key(self) -> &'static str {
+        match self {
+            Self::Dark => "dark",
+            Self::Navy => "navy",
+            Self::Light => "light",
+        }
+    }
+    fn name(self) -> &'static str {
+        match self {
+            Self::Dark => "Dark",
+            Self::Navy => "Navy",
+            Self::Light => "Light",
+        }
+    }
+    fn next(self) -> Self {
+        match self {
+            Self::Dark => Self::Navy,
+            Self::Navy => Self::Light,
+            Self::Light => Self::Dark,
+        }
+    }
+    fn light(self) -> bool {
+        self == Self::Light
+    }
+    fn terminal(self) -> (Color32, Color32) {
+        match self {
+            Self::Dark => (rgb(0xe6e6e6), rgb(0x101010)),
+            Self::Navy => (rgb(0xd5e3f5), rgb(0x0b111b)),
+            Self::Light => (rgb(0x193046), Color32::WHITE),
+        }
+    }
+    // Panel, dialog, selection, control, hover, text.
+    fn palette(self) -> [u32; 6] {
+        match self {
+            Self::Dark => [0x1b1b1b, 0x242424, 0x343434, 0x303030, 0x3c3c3c, 0xe7e7e7],
+            Self::Navy => [0x111b29, 0x152232, 0x1d484d, 0x213145, 0x2b4259, 0xd6e2f2],
+            Self::Light => [0xf3f7fb, 0xffffff, 0xbde9df, 0xe1eaf2, 0xc8e6eb, 0x213349],
+        }
+    }
+}
+#[test]
+fn theme_palette_and_storage() {
+    assert_eq!(Theme::read(&Value::Null), Theme::Dark);
+    for t in [Theme::Dark, Theme::Navy, Theme::Light] {
+        assert_eq!(Theme::read(&json!(t.key())), t);
+        assert_eq!(t.next().next().next(), t);
+    }
+    for color in Theme::Dark
+        .palette()
+        .map(rgb)
+        .into_iter()
+        .chain([Theme::Dark.terminal().1])
+    {
+        assert_eq!((color.r(), color.g()), (color.g(), color.b()));
+    }
 }
 fn accent(light: bool) -> Color32 {
     rgb(if light { 0x00745f } else { 0x60e4c0 })
@@ -300,6 +371,7 @@ struct Desk {
     logo: TextureHandle,
     trees: Vec<Value>,
     profiles: Vec<Value>,
+    connections: connections::Book,
     folded: HashSet<String>,
     tabs: Vec<Tab>,
     active: usize,
@@ -307,7 +379,7 @@ struct Desk {
     focus: bool,
     searching: bool,
     updates: updates::Updates,
-    light: bool,
+    theme: Theme,
     width: f32,
     font: f32,
     collapsed: bool,
@@ -321,6 +393,7 @@ struct Desk {
     dragging: Option<u64>,
     epoch: u64,
     sequence: u64,
+    powering: HashSet<(String, u64)>,
 }
 fn st(v: &Value) -> &str {
     v.as_str().unwrap_or("")
@@ -403,6 +476,7 @@ impl Desk {
             logo: logo,
             trees: vec![],
             profiles: vec![],
+            connections: Default::default(),
             folded: HashSet::new(),
             tabs: vec![],
             active: 0,
@@ -413,7 +487,7 @@ impl Desk {
                 automatic: v["automatic"] != false,
                 ..Default::default()
             },
-            light: v["theme"] == "light",
+            theme: Theme::read(&v["theme"]),
             width: v["width"].as_u64().unwrap_or(310) as f32,
             font: v["font"].as_u64().unwrap_or(16) as f32,
             collapsed: v["collapsed"] == true,
@@ -427,23 +501,33 @@ impl Desk {
             dragging: None,
             epoch: 0,
             sequence: 0,
+            powering: HashSet::new(),
         }
     }
     fn style(&self, ctx: &Context) {
-        let mut v = if self.light {
+        let mut v = if self.theme.light() {
             Visuals::light()
         } else {
             Visuals::dark()
         };
-        v.panel_fill = rgb(if self.light { 0xf3f7fb } else { 0x111b29 });
-        v.window_fill = rgb(if self.light { 0xffffff } else { 0x152232 });
-        v.extreme_bg_color = rgb(if self.light { 0xffffff } else { 0x0b111b });
-        v.selection.bg_fill = rgb(if self.light { 0xbde9df } else { 0x1d484d });
-        v.selection.stroke.color = accent(self.light);
-        v.widgets.inactive.bg_fill = rgb(if self.light { 0xe1eaf2 } else { 0x213145 });
-        v.widgets.inactive.weak_bg_fill = v.widgets.inactive.bg_fill;
-        v.widgets.hovered.weak_bg_fill = rgb(if self.light { 0xc8e6eb } else { 0x2b4259 });
-        v.override_text_color = Some(rgb(if self.light { 0x213349 } else { 0xd6e2f2 }));
+        let [panel, window, selection, control, hover, text] = self.theme.palette();
+        v.panel_fill = rgb(panel);
+        v.window_fill = rgb(window);
+        v.extreme_bg_color = self.theme.terminal().1;
+        v.selection.bg_fill = rgb(selection);
+        v.selection.stroke.color = accent(self.theme.light());
+        v.widgets.inactive.bg_fill = rgb(control);
+        v.widgets.inactive.weak_bg_fill = rgb(control);
+        v.widgets.hovered.weak_bg_fill = rgb(hover);
+        v.override_text_color = Some(rgb(text));
+        if self.theme == Theme::Dark {
+            v.widgets.hovered.bg_fill = rgb(hover);
+            v.widgets.active.bg_fill = rgb(0x48484b);
+            v.widgets.active.weak_bg_fill = rgb(0x414144);
+            v.widgets.open.bg_fill = rgb(0x38383b);
+            v.widgets.open.weak_bg_fill = rgb(0x38383b);
+            v.faint_bg_color = rgb(0x232325);
+        }
         v.window_corner_radius = CornerRadius::same(14);
         v.menu_corner_radius = CornerRadius::same(10);
         for w in [
@@ -469,7 +553,7 @@ impl Desk {
         });
     }
     fn save_layout(&self) {
-        let _=self.api.dispatch(json!({"op":"save_layout","automatic":self.updates.automatic,"width":self.width as u32,"font":self.font as u32,"collapsed":self.collapsed,"theme":if self.light{"light"}else{"dark"}}));
+        let _=self.api.dispatch(json!({"op":"save_layout","automatic":self.updates.automatic,"width":self.width as u32,"font":self.font as u32,"collapsed":self.collapsed,"theme":self.theme.key()}));
     }
     fn change(&mut self) {
         self.save_at = Some(Instant::now() + Duration::from_millis(350))
@@ -483,6 +567,10 @@ impl Desk {
         });
     }
     fn refresh(&mut self) {
+        match connections::read() {
+            Ok(b) => self.connections = b,
+            Err(e) => self.status = format!("Cannot load SSH connections: {e}"),
+        }
         self.epoch += 1;
         self.trees = self
             .api
@@ -562,6 +650,17 @@ impl Desk {
     fn receive(&mut self) {
         while let Ok((mut req, res)) = self.rx.try_recv() {
             let op = st(&req["op"]).to_string();
+            if op == "power" {
+                let name = st(&req["name"]);
+                let id = req["id"].as_u64().unwrap_or_default();
+                self.powering.remove(&(name.to_owned(), id));
+                self.status = match res {
+                    Ok(state) => format!("{name} / VM {id} is {}", st(&state)),
+                    Err(e) => format!("{name} / VM {id} • {e}"),
+                };
+                self.refresh();
+                continue;
+            }
             if op == "tree" {
                 if req["epoch"] == self.epoch {
                     if let Some(c) = self.trees.iter_mut().find(|c| c["name"] == req["name"]) {
@@ -730,6 +829,76 @@ impl Desk {
         t.pending = true;
         self.work(v)
     }
+    fn direct(&mut self, name: &str, quick: bool) {
+        let mut v = json!({"op":"direct","kind":"ssh","name":"SSH","node":"Direct","label":name,"original":name,"target":{"ip":"","port":22,"user":"","key":"","profile":""},"portText":"22","save":true,"autoLogin":false});
+        if let Some(c) = self.connections.get(name).filter(|_| !name.is_empty()) {
+            v["target"] = json!(c.target);
+            v["portText"] = json!(c.target.port.to_string());
+            v["autoLogin"] = json!(c.auto);
+            if !c.target.profile.is_empty() {
+                if let Some(p) = self.profiles.iter().find(|p| p["name"] == c.target.profile) {
+                    v["target"]["user"] = p["user"].clone();
+                    v["target"]["key"] = p["key"].clone();
+                } else {
+                    v["target"]["profile"] = json!("");
+                    v["autoLogin"] = json!(false);
+                    self.dialog(v);
+                    self.err =
+                        "Login profile removed. Review the connection before signing in.".into();
+                    return;
+                }
+            }
+            if quick {
+                v["op"] = json!("open");
+                v["save"] = json!(false);
+                self.status = format!("Connecting to {name}…");
+                self.work(v);
+                return;
+            }
+        }
+        self.dialog(v);
+    }
+    fn save_direct(&mut self, v: &mut Value, save_only: bool) -> R<()> {
+        let target = &mut v["target"];
+        target["ip"] = json!(st(&target["ip"]).trim().to_ascii_lowercase());
+        target["user"] = json!(st(&target["user"]).trim());
+        let key = st(&target["key"]).trim().trim_matches('"');
+        if !key.is_empty() {
+            target["key"] = json!(std::path::absolute(key)?);
+        }
+        let target: Target = serde_json::from_value(target.clone())?;
+        connections::validate(&target)?;
+        if !target.profile.is_empty()
+            && !self
+                .profiles
+                .iter()
+                .any(|p| p["name"] == target.profile && p["user"] == target.user)
+        {
+            return Err("Select Manual settings to change the profile username.".into());
+        }
+        let mut name = st(&v["label"]).trim().to_owned();
+        if name.is_empty() {
+            name = target.ip.clone()
+        }
+        if save_only || v["save"] == true {
+            let c = connections::Connection {
+                target,
+                auto: v["autoLogin"] == true,
+            };
+            self.connections = connections::update(st(&v["original"]), Some((&name, c)))?;
+            v["original"] = json!(name);
+        }
+        v["label"] = json!(name);
+        Ok(())
+    }
+    fn add_control(&mut self, ui: &mut Ui, compact: bool) {
+        match add_menu(ui,self.theme.light(),compact){
+            Some(AddItem::Ssh)=>self.direct("",false),
+            Some(AddItem::Cluster)=>self.dialog(json!({"op":"add","user":"ubuntu","portText":"8006","tls":{"skip":false,"ca":"","relaxed":false}})),
+            Some(AddItem::Profile)=>self.dialog(profile_form()),
+            None=>{}
+        }
+    }
     fn tree(&mut self, ui: &mut Ui) {
         ui.add_space(6.);
         ui.horizontal(|ui| {
@@ -738,7 +907,7 @@ impl Desk {
             ui.label(
                 RichText::new(concat!("v", env!("CARGO_PKG_VERSION")))
                     .small()
-                    .color(accent(self.light)),
+                    .color(accent(self.theme.light())),
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if tool(ui, "refresh", "Refresh all clusters").clicked() {
@@ -747,12 +916,22 @@ impl Desk {
             });
         });
         ui.add_space(8.);
-        let s = ui.add_sized(
-            [ui.available_width(), 32.],
-            TextEdit::singleline(&mut self.filter)
-                .id(Id::new("guest-search"))
-                .hint_text("Find a node, guest or VMID"),
-        );
+        let s = ui
+            .horizontal(|ui| {
+                let width = ui.available_width() - 78. - ui.spacing().item_spacing.x;
+                let r = ui
+                    .add_sized(
+                        [width.max(50.), 32.],
+                        TextEdit::singleline(&mut self.filter)
+                            .desired_width(width.max(50.) - 12.)
+                            .id(Id::new("guest-search"))
+                            .hint_text("Search…"),
+                    )
+                    .on_hover_text("Find a host, guest or VMID    Ctrl+Shift+F");
+                self.add_control(ui, false);
+                r
+            })
+            .inner;
         if self.focus {
             s.request_focus();
             self.focus = false
@@ -761,17 +940,29 @@ impl Desk {
             s.surrender_focus()
         }
         ui.add_space(5.);
-        ui.label(RichText::new("INFRASTRUCTURE").small().weak().strong());
+
         let q = self.filter.to_lowercase();
         let mut action = None;
-        let gap = ui.spacing().item_spacing.y;
-        let footer_height = 2. * icons::ACTION_HEIGHT + gap * 3. + 6.;
-        let tree_height = (ui.available_height() - footer_height).max(1.);
-        ScrollArea::vertical().max_height(tree_height).min_scrolled_height(1.).auto_shrink([false,false]).show(ui,|ui|{
+        let mut direct = None;
+        ScrollArea::vertical().auto_shrink([false,false]).show(ui,|ui|{
+ if self.connections.is_empty() && self.trees.is_empty(){
+ ui.weak("Use Add to connect to an SSH host or a Proxmox cluster.");
+ }
+ if !self.connections.is_empty(){
+ section(ui,"SSH CONNECTIONS",self.connections.len());
+ for (name,c) in &self.connections{
+ if !format!("{} {} {}",name,c.target.ip,c.target.user).to_lowercase().contains(&q){continue}
+ let chosen=self.tabs.get(self.active).is_some_and(|t|t.request["kind"]=="ssh" && t.request["label"]==*name);
+ let (_,quick,edit)=entry(ui,"ssh",name,"",false,chosen,true,self.theme.light());
+ if quick||edit{direct=Some((name.clone(),quick))}
+ }
+ if !self.trees.is_empty(){ui.add_space(7.);}
+ }
+ if !self.trees.is_empty(){section(ui,"PROXMOX",self.trees.len());}
  for c in &self.trees{
  let name=st(&c["name"]);let key=format!("cluster/{name}");
  let show=!self.folded.contains(&key)||!q.is_empty();
- let (fold,_,settings)=entry(ui,"cluster",name,if c["tls"]["skip"]==true{"TLS !"}else{""},show,false,true,self.light);
+ let (fold,_,settings)=entry(ui,"cluster",name,if c["tls"]["skip"]==true{"TLS !"}else{""},show,false,true,self.theme.light());
  if fold{toggle(&mut self.folded,key)}
  if settings{let mut v=c.clone();v["op"]=json!("tls");action=Some((v,false))}
  if !show{continue}
@@ -785,43 +976,43 @@ impl Desk {
  let open=!self.folded.contains(&nk)||!q.is_empty();
  let host=json!({"name":name,"node":n,"label":n,"kind":"node","id":0,"user":"root"});
  let chosen=self.tabs.get(self.active).is_some_and(|t|t.request["name"]==name&&t.request["kind"]=="node"&&t.request["node"]==n);
- let (fold,quick,settings)=entry(ui,"node",n,&vms.len().to_string(),open,chosen,true,self.light);
+ let (fold,quick,settings)=entry(ui,"node",n,&vms.len().to_string(),open,chosen,true,self.theme.light());
  if fold{toggle(&mut self.folded,nk)}
  if quick||settings{action=Some((host,quick))}
  if open{for v in vms{
  let running=v["status"]=="running";let title=st(&v["name"]);let id=&v["vmid"];let chosen=self.tabs.get(self.active).is_some_and(|t|t.request["name"]==name&&t.request["id"]==*id);
  let item=json!({"name":name,"node":n,"id":id,"label":if title.is_empty(){id.to_string()}else{title.into()},"kind":v["kind"],"user":c["user"]});
- let (_,quick,settings)=entry(ui,"vm",title,&id.to_string(),false,chosen,running,self.light);
- if quick||settings{action=Some((item,quick))}
+ let pending=self.powering.contains(&(name.to_owned(),id.as_u64().unwrap_or_default()));
+ let power=v["kind"]=="qemu" && (running||v["status"]=="stopped");
+ let (quick,settings,clicked)=vm_row(ui,st(&item["label"]),&id.to_string(),chosen,running,power,pending,self.theme.light());
+ if clicked {
+ let mut req=item;
+ req["op"]=json!("power");
+ req["vmName"]=json!(title);
+ req["power"]=json!(if running{"shutdown"}else{"start"});
+ action=Some((req,false));
+ }else if quick||settings{action=Some((item,quick))}
  }}
  }
  ui.separator();
  }
  });
+        if let Some((name, quick)) = direct {
+            release_focus(ui.ctx());
+            self.direct(&name, quick)
+        }
         if let Some((v, quick)) = action {
             release_focus(ui.ctx());
-            if v["op"] == "tls" {
+            if v["op"] == "tls" || v["op"] == "power" {
                 self.dialog(v)
             } else {
                 self.lookup(v, quick)
             }
         }
-        let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), 6.), Sense::hover());
-        ui.painter().hline(
-            line.x_range(),
-            line.center().y,
-            ui.visuals().widgets.noninteractive.bg_stroke,
-        );
-        if icons::action(ui, "key", "Login profiles", false, self.light) {
-            self.dialog(profile_form())
-        }
-        if icons::action(ui, "add", "Add cluster", true, self.light) {
-            self.dialog(json!({"op":"add","user":"ubuntu","portText":"8006","tls":{"skip":false,"ca":"","relaxed":false}}))
-        }
     }
     fn preferences(&mut self, help: bool) {
         self.dragging = None;
-        self.dialog(json!({"op":"preferences","automatic":self.updates.automatic,"help":help,"light":self.light,"font":self.font,"width":self.width,"hidden":self.collapsed}));
+        self.dialog(json!({"op":"preferences","automatic":self.updates.automatic,"help":help,"theme":self.theme.key(),"font":self.font,"width":self.width,"hidden":self.collapsed}));
     }
     fn preference_window(&mut self, ctx: &Context, mut v: Value) {
         let mut page = if v["help"] == true {
@@ -832,19 +1023,22 @@ impl Desk {
             0
         };
         let mut automatic = v["automatic"] == true;
-        let mut light = v["light"] == true;
+        let mut theme = Theme::read(&v["theme"]);
         let mut show = v["hidden"] != true;
         let mut font = v["font"].as_f64().unwrap_or(16.) as f32;
         let mut width = v["width"].as_f64().unwrap_or(310.) as f32;
         let mut save = false;
         let mut close = false;
-        let color = accent(self.light);
+        let mut profiles = false;
+        let color = accent(self.theme.light());
         let modal = eg::Modal::new(Id::new("preferences")).show(ctx, |ui| {
             ui.set_width(540_f32.min(ctx.screen_rect().width() - 60.));
             ui.horizontal(|ui| {
                 ui.heading("Settings");
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     close = tool(ui, "close", "Close    Esc").clicked();
+                    let clean=theme==self.theme && width==self.width && font==self.font && show!=self.collapsed && automatic==self.updates.automatic;
+                    profiles=ui.add_enabled(clean,Button::new("Login profiles")).on_disabled_hover_text("Save or cancel your changes first.").clicked();
                 });
             });
             ui.horizontal(|ui| {
@@ -880,8 +1074,9 @@ impl Desk {
                     ui.colored_label(color, "Workspace");
                     ui.horizontal(|ui| {
                         ui.label("Theme");
-                        ui.selectable_value(&mut light, false, "Dark");
-                        ui.selectable_value(&mut light, true, "Light");
+                        for option in [Theme::Dark,Theme::Navy,Theme::Light]{
+                            ui.selectable_value(&mut theme,option,option.name());
+                        }
                     });
                     ui.checkbox(&mut show, "Show infrastructure sidebar");
                     ui.add_enabled_ui(show, |ui| {
@@ -903,13 +1098,9 @@ impl Desk {
                             .suffix(" px")
                             .text("Font size"),
                     );
-                    let (bg, fg) = if light {
-                        (0xf6f8fb, 0x213349)
-                    } else {
-                        (0x0b111b, 0xd6e2f2)
-                    };
+                    let (fg,bg)=theme.terminal();
                     eg::Frame::new()
-                        .fill(rgb(bg))
+                        .fill(bg)
                         .inner_margin(12.)
                         .corner_radius(8.)
                         .show(ui, |ui| {
@@ -917,7 +1108,7 @@ impl Desk {
                             ui.label(
                                 RichText::new("user@vm:~$ ls -la")
                                     .font(FontId::monospace(font))
-                                    .color(rgb(fg)),
+                                    .color(fg),
                             );
                         });
                     ui.add_space(6.);
@@ -925,7 +1116,7 @@ impl Desk {
             ui.separator();
             ui.horizontal(|ui| {
                 if page==0 && ui.button("Restore defaults").clicked() {
-                    light = false;
+                    theme=Theme::Dark;
                     show = true;
                     font = 16.;
                     width = 310.;
@@ -942,6 +1133,10 @@ impl Desk {
                 });
             });
         });
+        if profiles {
+            self.dialog(profile_form());
+            return;
+        }
         if save {
             if automatic && !self.updates.automatic {
                 self.updates.start();
@@ -950,7 +1145,7 @@ impl Desk {
             if (width - self.width).abs() > 0.5 {
                 ctx.data_mut(|d| d.remove::<eg::containers::panel::PanelState>(Id::new("tree")));
             }
-            self.light = light;
+            self.theme = theme;
             self.font = font;
             self.width = width;
             self.collapsed = !show;
@@ -960,7 +1155,7 @@ impl Desk {
             v["help"] = json!(page == 1);
             v["updates"] = json!(page == 2);
             v["automatic"] = json!(automatic);
-            v["light"] = json!(light);
+            v["theme"] = json!(theme.key());
             v["font"] = json!(font);
             v["width"] = json!(width);
             v["hidden"] = json!(!show);
@@ -980,8 +1175,13 @@ impl Desk {
             return;
         }
         let title = match op.as_str() {
+            "power" if v["power"] == "start" => "Start VM?",
+            "power" => "Stop VM?",
             "add" => "Add Proxmox cluster",
             "tls" => "Cluster settings",
+            "direct" if st(&v["original"]).is_empty() => "Add SSH connection",
+            "direct" => "Edit SSH connection",
+            "delete_direct" => "Remove SSH connection?",
             "open" => "SSH connection",
             "profile_save" => "Login profiles",
             "quit" => "Close ProxDesk?",
@@ -990,12 +1190,27 @@ impl Desk {
             _ => "Confirm action",
         };
         let mut submit = false;
+        let mut save_only = false;
         let mut cancel = false;
         let mut next = None;
         eg::Modal::new(Id::new("settings")).show(ctx,|ui|{
  ui.set_width(425.);ui.heading(title);ui.separator();
  ScrollArea::vertical().max_height((ctx.screen_rect().height()-175.).max(200.)).show(ui,|ui|{
  match op.as_str(){
+ "power"=>{
+ ui.label(RichText::new(format!("{}   /   {}   /   VM {}",st(&v["name"]),st(&v["node"]),v["id"])).strong());
+ ui.heading(st(&v["label"]));
+ ui.add_space(5.);
+ if v["power"]=="start"{
+ ui.label("Start this virtual machine on its Proxmox node.");
+ }else{
+ ui.label("Shut down the guest OS and disconnect its SSH sessions.");
+ check(ui,&mut v,"force","Force stop instead");
+ if v["force"]==true{
+ ui.colored_label(rgb(0xef875d),"Power will be cut immediately. Unsaved work may be lost and files may be damaged.");
+ }
+ }
+ }
  "add"|"tls"=>{
  if op=="add"{
  edit(ui,&mut v,"name","Cluster name",false);edit(ui,&mut v,"host","HTTPS host · DNS or IPv4",false);
@@ -1017,6 +1232,25 @@ impl Desk {
  if has{check(ui,&mut v,"clear","Remove saved password")}
  ui.small("Saved passwords are encrypted with Windows DPAPI.");
  if !choice.is_empty()&&ui.button("Delete profile…").clicked(){next=Some(json!({"op":"profile_delete","name":choice}))}
+ }
+ "direct"=>{
+ edit(ui,&mut v,"label","Connection name (optional)",false);
+ edit(ui,&mut v["target"],"ip","Hostname or IP address",false);
+ let mut choice=st(&v["target"]["profile"]).to_owned();
+ if combo(ui,"Profile",&mut choice,&self.profiles,"Manual settings"){
+ apply_profile(&mut v,&self.profiles,&choice);
+ v["autoLogin"]=json!(!choice.is_empty());
+ }
+ ui.add_enabled_ui(choice.is_empty(),|ui|{edit(ui,&mut v["target"],"user","Username",false);});
+ edit(ui,&mut v,"portText","SSH port",false);
+ ui.add_enabled_ui(choice.is_empty(),|ui|{edit(ui,&mut v["target"],"key","Private key path (optional)",false);});
+ if self.profiles.iter().any(|p|p["name"]==choice && p["hasPassword"]==true){
+ check(ui,&mut v,"autoLogin","Sign in automatically");
+ }else{ui.weak("Enter your password in the terminal if prompted.");}
+ check(ui,&mut v,"save","Save connection in the sidebar");
+ if !st(&v["original"]).is_empty() && ui.button("Remove connection…").clicked(){
+ next=Some(json!({"op":"delete_direct","name":v["original"]}));
+ }
  }
  "open"=>{
  ui.label(format!("{}   /   {}   /   {}",st(&v["name"]),st(&v["node"]),st(&v["label"])));
@@ -1044,8 +1278,9 @@ impl Desk {
  ui.horizontal(|ui|{
  if self.busy{ui.spinner();ui.label("Connecting…");return}
  cancel=ui.button("Cancel").clicked()||ui.input(|i|i.key_pressed(Key::Escape));
- let text=match op.as_str(){"open"=>"Open SSH tab","profile_save"=>"Save profile","tls"|"add"=>"Test and save","paste"=>"Paste","remove"|"profile_delete"=>"Remove",_=>"Close"};
- submit=ui.add(Button::new(RichText::new(text).color(accent(self.light)).strong())).clicked()
+ if op=="direct" && v["save"]==true{save_only=ui.button("Save only").clicked();}
+ let text=match op.as_str(){"power" if v["power"]=="start"=>"Start VM","power" if v["force"]==true=>"Force stop","power"=>"Shut down","direct"=>"Connect","delete_direct"=>"Remove","open"=>"Open SSH tab","profile_save"=>"Save profile","tls"|"add"=>"Test and save","paste"=>"Paste","remove"|"profile_delete"=>"Remove",_=>"Close"};
+ submit=ui.add(Button::new(RichText::new(text).color(if v["force"]==true{rgb(0xef875d)}else{accent(self.theme.light())}).strong())).clicked()
  });
  });
         if let Some(n) = next {
@@ -1056,8 +1291,40 @@ impl Desk {
             self.err.clear();
             return;
         }
-        if submit {
+        if submit || save_only {
             match op.as_str() {
+                "power" => {
+                    let key = (
+                        st(&v["name"]).to_owned(),
+                        v["id"].as_u64().unwrap_or_default(),
+                    );
+                    if self.powering.insert(key) {
+                        if v["force"] == true && v["power"] == "shutdown" {
+                            v["power"] = json!("stop");
+                        }
+                        self.status = format!(
+                            "{} / VM {} • {} requested…",
+                            st(&v["name"]),
+                            v["id"],
+                            st(&v["power"])
+                        );
+                        self.work(v);
+                    }
+                    return;
+                }
+                "delete_direct" => {
+                    match connections::update(st(&v["name"]), None) {
+                        Ok(b) => {
+                            self.connections = b;
+                            self.status = "SSH connection removed".into()
+                        }
+                        Err(e) => {
+                            self.err = e.to_string();
+                            self.form = v
+                        }
+                    }
+                    return;
+                }
                 "quit" => {
                     self.exit = true;
                     ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -1087,17 +1354,37 @@ impl Desk {
                 self.form = v;
                 return;
             }
-            if matches!(op.as_str(), "open" | "add" | "profile_save") {
+            if matches!(op.as_str(), "direct" | "open" | "add" | "profile_save") {
                 let Ok(port) = st(&v["portText"]).parse::<std::num::NonZeroU16>() else {
                     self.err = "Enter a valid port.".into();
                     self.form = v;
                     return;
                 };
-                if op == "open" {
+                if op == "open" || op == "direct" {
                     v["target"]["port"] = json!(port.get())
                 } else {
                     v["port"] = json!(port.get())
                 }
+            }
+            if op == "direct" {
+                if let Err(e) = self.save_direct(&mut v, save_only) {
+                    self.err = e.to_string();
+                    self.form = v;
+                    return;
+                }
+                if save_only {
+                    self.status = "SSH connection saved".into();
+                    return;
+                }
+                self.busy = true;
+                self.err.clear();
+                let mut req = v.clone();
+                req["op"] = json!("open");
+                req["modal"] = json!(true);
+                req["save"] = json!(false);
+                self.work(req);
+                self.form = v;
+                return;
             }
             v["modal"] = json!(true);
             self.busy = true;
@@ -1141,7 +1428,7 @@ impl Desk {
         }
     }
     fn keys(&mut self, ctx: &Context) {
-        if !self.form.is_null() {
+        if !self.form.is_null() || ctx.memory(|m| m.is_popup_open(add_id())) {
             return;
         }
         if self.dragging.is_some() && ctx.input(|i| i.key_pressed(Key::Escape)) {
@@ -1251,7 +1538,7 @@ impl Desk {
                 self.collapsed = !self.collapsed;
                 self.change()
             }
-            let width = (ui.available_width() - 158.).max(130.);
+            let width = (ui.available_width() - if self.collapsed { 194. } else { 158. }).max(80.);
             ui.allocate_ui(vec2(width, 38.), |ui| {
                 let result = tab_strip(
                     ui,
@@ -1259,7 +1546,7 @@ impl Desk {
                     &mut self.active,
                     &mut self.dragging,
                     &mut self.scroll_tab,
-                    self.light,
+                    self.theme.light(),
                 );
                 if result.is_some() {
                     close = result
@@ -1271,18 +1558,21 @@ impl Desk {
                 }
                 if tool(
                     ui,
-                    if self.light { "moon" } else { "sun" },
-                    if self.light {
-                        "Switch to Dark"
+                    if self.theme.next() == Theme::Light {
+                        "sun"
                     } else {
-                        "Switch to Light"
+                        "moon"
                     },
+                    &format!("Switch to {}", self.theme.next().name()),
                 )
                 .clicked()
                 {
-                    self.light = !self.light;
+                    self.theme = self.theme.next();
                     self.style(&ctx);
                     self.change()
+                }
+                if self.collapsed {
+                    self.add_control(ui, true);
                 }
                 if tool(ui, "paste", "Paste    Ctrl+Shift+V").clicked() {
                     self.clipboard_paste();
@@ -1302,29 +1592,52 @@ impl Desk {
         }
     }
     fn center(&mut self, ui: &mut Ui) {
-        let color = accent(self.light);
+        let color = accent(self.theme.light());
         let i = self.active;
         if self.tabs.is_empty() {
             ui.add_space((ui.available_height() * 0.16).max(10.));
-            ui.vertical_centered(|ui|{
- ui.image((self.logo.id(),vec2(76.,76.)));ui.add_space(12.);
- ui.label(RichText::new("ProxDesk").size(32.).strong());
- ui.weak("Your Proxmox SSH workspace");
- ui.add_space(13.);
- if self.trees.is_empty(){
- if ui.button("Add your first cluster").clicked(){self.dialog(json!({"op":"add","user":"ubuntu","portText":"8006","tls":{"skip":false,"ca":"","relaxed":false}}))}
- }else{
- if ui.button(RichText::new("Find a guest    Ctrl + Shift + F").color(color)).clicked(){self.focus=true;self.collapsed=false}
- ui.add_space(19.);ui.label("Double-click a node or guest to sign in with its saved profile.");
- ui.weak("Use the terminal icon or the three dots to edit SSH settings.");
- }
- ui.add_space(18.);
- ui.allocate_ui_with_layout(vec2(ui.available_width().min(400.),120.),Layout::top_down(Align::Min),|ui|{
- for (key,desc) in [("Ctrl + Shift + 1–9","Switch sessions"),("Ctrl + Shift + C / V","Copy or paste"),("Ctrl + K","Send to terminal")]{
- ui.separator();ui.horizontal(|ui|{ui.label(desc);ui.with_layout(Layout::right_to_left(Align::Center),|ui|{ui.monospace(RichText::new(key).color(color));});});
- }
- });
- });
+            ui.vertical_centered(|ui| {
+                ui.image((self.logo.id(), vec2(76., 76.)));
+                ui.add_space(12.);
+                ui.label(RichText::new("ProxDesk").size(32.).strong());
+                ui.weak("Your SSH & Proxmox workspace");
+
+                ui.add_space(13.);
+                if self.trees.is_empty() && self.connections.is_empty() {
+                    ui.label("Choose Add to set up your first connection.");
+                } else {
+                    if ui
+                        .button(RichText::new("Find a connection    Ctrl + Shift + F").color(color))
+                        .clicked()
+                    {
+                        self.focus = true;
+                        self.collapsed = false
+                    }
+                    ui.add_space(19.);
+                    ui.label("Double-click a connection, node or guest to sign in.");
+                    ui.weak("Use the terminal icon or the three dots to edit SSH settings.");
+                }
+                ui.add_space(18.);
+                ui.allocate_ui_with_layout(
+                    vec2(ui.available_width().min(400.), 120.),
+                    Layout::top_down(Align::Min),
+                    |ui| {
+                        for (key, desc) in [
+                            ("Ctrl + Shift + 1–9", "Switch sessions"),
+                            ("Ctrl + Shift + C / V", "Copy or paste"),
+                            ("Ctrl + K", "Send to terminal"),
+                        ] {
+                            ui.separator();
+                            ui.horizontal(|ui| {
+                                ui.label(desc);
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    ui.monospace(RichText::new(key).color(color));
+                                });
+                            });
+                        }
+                    },
+                );
+            });
             return;
         }
         let t = &mut self.tabs[i];
@@ -1363,7 +1676,7 @@ impl Desk {
                 }
             }
         }
-        t.draw(ui, &self.api, self.font, self.light);
+        t.draw(ui, &self.api, self.font, self.theme);
         if let Some(copy) = t.menu.take() {
             if copy {
                 self.copy_selection()
@@ -1454,6 +1767,7 @@ impl eframe::App for Desk {
             }
         }
         if self.form.is_null()
+            && !ctx.memory(|m| m.is_popup_open(add_id()))
             && !self.tabs.is_empty()
             && !ctx.memory(|m| m.has_focus(Id::new("guest-search")))
         {
@@ -1524,11 +1838,7 @@ impl eframe::App for Desk {
         CentralPanel::default()
             .frame(
                 eg::Frame::new()
-                    .fill(if self.light {
-                        Color32::WHITE
-                    } else {
-                        rgb(0x0b111b)
-                    })
+                    .fill(self.theme.terminal().1)
                     .inner_margin(7),
             )
             .show(ctx, |ui| self.center(ui));
@@ -1669,10 +1979,7 @@ fn shortcut_guide(ui: &mut Ui, color: Color32) {
         (
             "Mouse",
             &[
-                (
-                    "Double-click",
-                    "Connect to a node or VM with a saved profile",
-                ),
+                ("Double-click", "Open a saved SSH connection, node or VM"),
                 (
                     "Drag tab title",
                     "Reorder tabs. Drop outside the bar to cancel.",
@@ -1983,9 +2290,9 @@ fn settings_keyboard_and_cancel() {
         frame(&mut d, key, Modifiers::CTRL | Modifiers::SHIFT);
         assert_eq!(d.form["help"], help);
         d.form["font"] = json!(26);
-        d.form["light"] = json!(false);
+        d.form["theme"] = json!("navy");
         frame(&mut d, Key::Escape, Modifiers::NONE);
         assert!(d.form.is_null());
-        assert!(d.light && d.font == 18. && d.save_at.is_none());
+        assert!(d.theme == Theme::Light && d.font == 18. && d.save_at.is_none());
     }
 }

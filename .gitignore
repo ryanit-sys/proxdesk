@@ -8,4 +8,5 @@
 *.key
 clusters.json
 profiles.json
+connections.json
 layout.json

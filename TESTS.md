@@ -1,3 +1,7 @@
+# ProxDesk 1.6.0 - Direct SSH
+
+26 tests passed, 2 opt-in tests skipped. Theme tests check neutral Dark surfaces and all three saved theme identifiers. Simulated pointer input selected all three Add options and Escape closed the menu in both regular and compact modes. A separate loopback integration run saved and reloaded an SSH entry with no clusters, connected to localhost on a custom port with a temporary key and exchanged terminal data. The fixture used isolated OpenSSH host keys and an IPv4 listener.
+
 # ProxDesk 1.5 · Layout and updates
 
 19 tests passed, 2 opt-in tests skipped. Release metadata tests cover numeric ordering, older versions, invalid tags and malformed SHA-256 digests.
@@ -27,3 +31,5 @@ Two concurrent SSH sessions used existing login profiles and previously trusted 
 ## Installer check for 1.5.1
 
 A disposable Rust executable launched the embedded Windows PowerShell installer using the public 1.5.0 asset. The test confirmed a deliberately incorrect SHA-256 left the executable unchanged. A matching digest installed the downloaded file and preserved the original executable in the backup.
+
+A local HTTPS fixture and synthetic egui clicks verified QEMU start, shutdown, start and force stop. No live guest power operations were performed.

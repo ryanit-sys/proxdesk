@@ -24,14 +24,14 @@ fn fingerprint(line: &str) -> R<String> {
         .ok_or("Missing fingerprint")?
         .into())
 }
-fn host(ip: IpAddr, port: u16) -> String {
+fn host(ip: &str, port: u16) -> String {
     if port == 22 {
         ip.to_string()
     } else {
         format!("[{ip}]:{port}")
     }
 }
-fn scan(ip: IpAddr, port: u16) -> R<Vec<(String, String)>> {
+fn scan(ip: &str, port: u16) -> R<Vec<(String, String)>> {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_nanos();
@@ -187,10 +187,11 @@ fn replace(path: &Path, h: &str, key: &str, expected: &str) -> R<PathBuf> {
 }
 pub fn request(v: &Value) -> R<Value> {
     let t: Target = serde_json::from_value(v["target"].clone())?;
-    let h = host(t.ip, t.port);
+    connections::validate(&t)?;
+    let h = host(&t.ip, t.port);
     let path = PathBuf::from(std::env::var("USERPROFILE")?).join(".ssh/known_hosts");
     let (original, lines) = current(&path, &h)?;
-    let keys = scan(t.ip, t.port)?;
+    let keys = scan(&t.ip, t.port)?;
     if v["op"] == "review_key" {
         let mut old = vec![];
         for n in lines {
@@ -216,7 +217,7 @@ fn scoped_update() {
     let dir = std::env::temp_dir().join(format!("proxdesk-keytest-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let path = dir.join("known_hosts");
-    let h = host("127.0.0.1".parse().unwrap(), 2222);
+    let h = host("127.0.0.1", 2222);
     let mut keys = vec![];
     for i in 0..2 {
         let f = dir.join(format!("k{i}"));
