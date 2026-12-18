@@ -8,18 +8,21 @@
 <link rel="icon" href="icon.ico"><link rel="stylesheet" href="site.css">
 </head>
 <body>
-<header><a class="brand" href="#"><img src="icon.ico" alt="" width="36">ProxDesk</a><nav><a href="#review"><span lang="en">★ Reviews</span><span lang="vi">★ Đánh giá</span></a><a href="#install"><span lang="en">Install</span><span lang="vi">Cài đặt</span></a><a href="#usage"><span lang="en">How to use</span><span lang="vi">Cách dùng</span></a><a class="ghStars" href="https://github.com/ryanit-sys/proxdesk" aria-label="GitHub Stars"><svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M12 1l3.4 7 7.6 1-5.5 5.4 1.3 7.6-6.8-3.6L5.2 22l1.3-7.6L1 9l7.6-1z"/></svg><span>GitHub</span> <b id="ghCount">…</b></a><div class="switch" aria-label="Language"><a id="en" href="index.html" aria-label="English">EN</a><a aria-current="page" id="vi" href="vi.html" aria-label="Tiếng Việt">VI</a></div></nav></header>
-<main><section class="hero"><div><div class="eyebrow"><i class="dot"></i>Windows · x64 · v1.6.0</div>
-
-<h1><span lang="en">SSH and Proxmox</span><span lang="vi">SSH và Proxmox</span><br><em><span lang="en">in one window.</span><span lang="vi">trong một cửa sổ.</span></em></h1>
-<p><span lang="en">Connect directly to a server or open an SSH tab from your Proxmox tree. Switch between hosts without losing your place.</span><span lang="vi">Kết nối trực tiếp tới máy chủ hoặc mở tab SSH từ cây Proxmox. Chuyển qua lại giữa các máy mà vẫn giữ nguyên từng phiên làm việc.</span></p>
-<p class="glowNote"><strong><span lang="en">Try the preview.</span><span lang="vi">Thử bản minh họa.</span></strong> <span lang="en">Switch between web and db, then pick a theme.</span><span lang="vi">Chuyển giữa hai tab web và db, rồi chọn giao diện bạn thích.</span></p>
-<div class="actions"><a class="cta" href="https://github.com/ryanit-sys/proxdesk/releases/download/v1.6.0/ProxDesk-1.6.exe">↓ <span lang="en">Download for Windows</span><span lang="vi">Tải cho Windows</span></a><a href="#install"><span lang="en">Setup guide</span><span lang="vi">Hướng dẫn cài đặt</span> ↓</a></div>
-<small><span lang="en">Native Windows app · No installer required</span><span lang="vi">Ứng dụng Windows · Chạy trực tiếp</span></small></div>
-<div><div class="scene" id="demo"><svg viewBox="0 0 600 450" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="hill" x2=".2" y2="1"><stop stop-color="#594582"/><stop offset="1" stop-color="#14254b"/></linearGradient><pattern id="skyStars" width="171" height="96" patternUnits="userSpaceOnUse"><path fill="#fffd" d="M12 22h1v1h-1zM75 52h1v1h-1zM164 42h1v1h-1zM50 87h2v2h-2zM99 17h1v1h-1z"/></pattern></defs><path fill="url(#skyStars)" d="M0 0H600V260H0z"/><circle cx="458" cy="86" r="27" fill="#ffe8d6"/><path fill="#85619b" d="M0 216L78 171 150 234 237 171 430 267 514 210 550 219 600 185V450H0Z"/><path fill="url(#hill)" d="M0 223L65 255 95 248 171 303 234 289 318 345 452 270 493 290 600 230V450H0Z"/><path fill="#25345d" d="M0 277Q90 303 230 373Q430 353 600 283V450H0Z"/><path fill="#152440" d="M0 328Q161 354 280 415L600 319V450H0Z"/><path fill="#0c1931" d="M0 371L133 405 245 428 390 396 600 365V450H0Z"/></svg><div class="window">
+<header><a class="brand" href="vi.html"><img src="icon.ico" alt="" width="34" height="34">ProxDesk</a><nav><a href="#features">Tính năng</a><a href="#setup">Bắt đầu</a><a href="https://github.com/ryanit-sys/proxdesk">GitHub ↗</a><div class="language"><a href="index.html" aria-label="English">EN</a><a href="vi.html" aria-label="Tiếng Việt" aria-current="page">VI</a></div></nav></header>
+<main>
+<section class="hero">
+<div class="intro">
+<small><i></i> WINDOWS X64 &nbsp; / &nbsp; VIẾT BẰNG RUST</small>
+<h1>Quản lý VM<br><em>trên Proxmox.</em></h1>
+<p>Theo dõi nhiều cụm và node trong cùng một cửa sổ Windows. Tìm máy ảo, bật máy, mở tab SSH hoặc tắt máy ngay từ danh sách.</p>
+<a class="cta" href="https://github.com/ryanit-sys/proxdesk/releases/download/v1.6.0/ProxDesk-1.6.exe"><svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M1 3 9 2v7H1zm10-1 8-1v8h-8zM1 11h8v7l-8-1zm10 0h8v8l-8-1z"/></svg>Tải cho Windows</a>
+<a class="notes" href="#setup">Kết nối Proxmox ↓</a>
+</div>
+<div class="preview">
+<div class="window">
 <div class="head"><img src="icon.ico" width="18" alt="">ProxDesk<span>−　□　×</span></div>
 <div class="work">
-<aside><b>ProxDesk</b><div class="search">Search…</div><small>PROXMOX</small>
+<aside><b>ProxDesk</b><div class="search">Find a node…</div><small>INFRASTRUCTURE</small>
 <strong>⌄　North</strong><div>└　pve-01</div><div class="on" id="web">●　101 web</div><div>　　102 api</div><strong>⌄　West</strong><div>└　pve-02</div><div id="db">●　201 db</div></aside>
 <div class="shell"><div class="tabs"><button aria-pressed="true">●　web · North</button><button aria-pressed="false">●　db · West</button></div>
 <pre id="term"><em>ops@web</em>:~$ uptime
@@ -38,26 +41,28 @@ Filesystem   Size  Used  Avail
 db
 
 <em>ops@db</em>:~$ <mark> </mark></pre></div></div>
-</div></div>
-<div class="caption"><small><span lang="en">Interactive preview · Sample data</span><span lang="vi">Minh họa tương tác · Dữ liệu mẫu</span></small><div class="switch" id="themes"><button aria-pressed="true">Dark</button><button aria-pressed="false">Navy</button><button aria-pressed="false">Light</button></div></div></div></section>
-<section class="band">
-<div><h3><b>01</b><span lang="en">Search across clusters</span><span lang="vi">Tìm trên nhiều cụm</span></h3><p><span lang="en">Find nodes and guests by name or VMID. Read static addresses from Cloud-Init.</span><span lang="vi">Tìm node và máy ảo theo tên hoặc VMID. Lấy IP tĩnh từ Cloud-Init.</span></p></div>
-<div><h3><b>02</b><span lang="en">Save a login</span><span lang="vi">Lưu hồ sơ đăng nhập</span></h3><p><span lang="en">Reuse a profile for direct SSH and Proxmox guests. Double-click to connect.</span><span lang="vi">Dùng chung hồ sơ cho SSH trực tiếp và máy ảo Proxmox. Nhấp đúp để kết nối.</span></p></div>
-<div><h3><b>03</b><span lang="en">Control VM power</span><span lang="vi">Bật và tắt máy ảo</span></h3><p><span lang="en">Start or shut down QEMU guests and follow the task from the sidebar.</span><span lang="vi">Khởi động hoặc tắt máy ảo QEMU và theo dõi tiến trình ngay trên thanh bên.</span></p></div></section>
-<section class="guide" id="install"><div><div class="eyebrow"><span lang="en">Installation</span><span lang="vi">Cài đặt</span></div><h2><span lang="en">Get started on Windows</span><span lang="vi">Bắt đầu trên Windows</span></h2><p>Windows x64 · OpenSSH Client · curl · OpenGL · ConPTY</p><a href="https://github.com/ryanit-sys/proxdesk/releases/tag/v1.6.0"><span lang="en">Release notes and SHA-256</span><span lang="vi">Ghi chú phiên bản và SHA-256</span> ↗</a></div>
-<div class="steps">
-<div class="step"><h3><span lang="en">Download ProxDesk</span><span lang="vi">Tải ProxDesk</span></h3><p><span lang="en">Save the unsigned executable in a folder you can write to.</span><span lang="vi">Lưu tệp thực thi chưa ký số vào thư mục bạn có quyền ghi.</span></p><details><summary><span lang="en">Verify the download</span><span lang="vi">Kiểm tra tệp tải về</span></summary><p><span lang="en">Run in PowerShell in the download folder and compare with the release checksum.</span><span lang="vi">Chạy trong PowerShell tại thư mục tải về rồi so sánh với mã SHA-256 trên trang phát hành.</span></p><pre>Get-FileHash .\ProxDesk-1.6.exe -Algorithm SHA256</pre></details></div>
-<div class="step"><h3><span lang="en">Open the app</span><span lang="vi">Mở ứng dụng</span></h3><p><span lang="en">Run ProxDesk-1.6.exe. Choose Add → SSH connection or Add → Proxmox cluster.</span><span lang="vi">Chạy ProxDesk-1.6.exe. Chọn Add → SSH connection hoặc Add → Proxmox cluster.</span></p></div>
-<div class="step"><h3><span lang="en">Choose your theme</span><span lang="vi">Chọn giao diện</span></h3><p><kbd>Ctrl + Shift + S</kbd> <span lang="en">opens Settings. Under Appearance, select Dark, Navy or Light and save.</span><span lang="vi">mở Settings. Trong Appearance, chọn Dark, Navy hoặc Light rồi lưu.</span></p></div></div></section>
-<section class="guide" id="usage"><div><div class="eyebrow"><span lang="en">Usage guide</span><span lang="vi">Hướng dẫn sử dụng</span></div><h2><span lang="en">Your first SSH session</span><span lang="vi">Phiên SSH đầu tiên</span></h2><p><span lang="en">Start with a single host or connect a Proxmox cluster.</span><span lang="vi">Bạn có thể bắt đầu với một máy chủ riêng hoặc kết nối cả cụm Proxmox.</span></p></div><div>
-<details><summary><span lang="en">Direct SSH</span><span lang="vi">SSH trực tiếp</span></summary><p><span lang="en">Enter a hostname or IP, username and port. Select Connect or Save only. Check the host fingerprint before trusting it.</span><span lang="vi">Nhập tên máy hoặc IP, tên đăng nhập và cổng. Chọn Connect hoặc Save only. Đối chiếu dấu vân tay khóa máy chủ trước khi xác nhận tin cậy.</span></p></details>
-<details><summary><span lang="en">Proxmox clusters</span><span lang="vi">Cụm Proxmox</span></summary><p><span lang="en">Enter the endpoint and API token. Keep TLS verification enabled. Grant VM.Audit for the guests you want to see.</span><span lang="vi">Nhập địa chỉ cụm và token API. Giữ xác thực TLS và cấp VM.Audit cho các máy cần xem.</span></p></details>
-<details><summary><span lang="en">VM power</span><span lang="vi">Bật và tắt VM</span></summary><p><span lang="en">Grant VM.PowerMgmt for the intended VM. Use Shut down for a normal shutdown. Force stop can cause data loss.</span><span lang="vi">Cấp VM.PowerMgmt cho VM cần quản lý. Dùng Shut down để tắt bình thường. Force stop có thể làm mất dữ liệu.</span></p></details>
-<details><summary><span lang="en">Tabs and shortcuts</span><span lang="vi">Tab và phím tắt</span></summary><p><span lang="en">Drag tabs to reorder. Ctrl + Shift + 1–9 switches tabs. Ctrl + Shift + H opens the shortcut guide.</span><span lang="vi">Kéo thả để sắp xếp tab. Ctrl + Shift + 1–9 chuyển tab. Ctrl + Shift + H mở bảng phím tắt.</span></p></details></div></section>
-<section class="guide" id="review"><div><div class="eyebrow"><span lang="en">Community</span><span lang="vi">Cộng đồng</span></div><h2><span lang="en">Rate ProxDesk</span><span lang="vi">Đánh giá ứng dụng</span></h2><div id="score" aria-live="polite"></div><p><a href="https://github.com/ryanit-sys/proxdesk/issues?q=is%3Aissue%20in%3Atitle%20%22ProxDesk%20rating%22"><span lang="en">Read reviews on GitHub ↗</span><span lang="vi">Đọc đánh giá trên GitHub ↗</span></a></p></div><div>
-<div id="stars" role="group" aria-label="Rating"><button aria-pressed="false" aria-label="1 / 5" id="star1">★</button><button aria-pressed="false" aria-label="2 / 5" id="star2">★</button><button aria-pressed="false" aria-label="3 / 5" id="star3">★</button><button aria-pressed="false" aria-label="4 / 5" id="star4">★</button><button aria-pressed="false" aria-label="5 / 5" id="star5">★</button></div>
-<a class="cta" id="sendRating" target="_blank" rel="noopener" aria-disabled="true"><span lang="en">Continue on GitHub ↗</span><span lang="vi">Tiếp tục trên GitHub ↗</span></a>
-<small lang="en">Select a star, then sign in and submit the prefilled public issue on GitHub. Keep the title unchanged. Only your latest rating counts.</small>
-<small lang="vi">Chọn số sao, đăng nhập GitHub rồi gửi đánh giá công khai. Giữ nguyên tiêu đề. Mỗi tài khoản chỉ tính lần đánh giá gần nhất.</small></div></section></main>
-<footer><span>© ryanit-sys · ProxDesk</span><div><a href="https://github.com/ryanit-sys/proxdesk/issues/new"><span lang="en">Report an issue</span><span lang="vi">Báo lỗi</span></a><a href="https://github.com/ryanit-sys/proxdesk">GitHub ↗</a></div></footer>
-<script src="site.js"></script></body></html>
+<footer>2 cụm　·　3 máy　·　2 phiên <span>SSH　 16 px</span></footer>
+</div><div class="caption">Bản minh họa　 /　 Thử chuyển tab</div>
+</div>
+</section>
+<section id="features"><small>PROXMOX VE</small><h2>Từ cụm đến từng máy ảo</h2>
+<div class="grid">
+<article><em>01 / TÌM KIẾM</em><h3>Tìm trên nhiều cụm</h3><p>Duyệt các node Proxmox, máy ảo QEMU và container LXC. Tìm theo tên hoặc VMID và lấy địa chỉ IP tĩnh từ Cloud-Init.</p></article>
+<article><em>02 / ĐIỀU KHIỂN</em><h3>Bật và tắt máy ảo</h3><p>Khởi động VM QEMU hoặc yêu cầu hệ điều hành tắt máy an toàn. ProxDesk theo dõi tác vụ và kiểm tra trạng thái máy sau khi hoàn tất.</p></article>
+<article><em>03 / CHUYỂN TAB</em><h3>Sắp xếp các phiên SSH</h3><p>Kéo thả để sắp xếp các tab SSH. Dùng Ctrl + Shift + 1–9 để chuyển tab. Nhấn Ctrl + Shift + H để xem bảng phím tắt.</p></article>
+</div></section>
+<section id="setup"><small>HƯỚNG DẪN</small><h2>Kết nối Proxmox VE</h2>
+<ol>
+<li><b>Tạo API token.</b> Trong Proxmox VE, mở Datacenter → Permissions → API Tokens → Add. Chọn tài khoản riêng cho ứng dụng, đặt Token ID là <code>proxdesk</code> và giữ bật Privilege Separation. Lưu ID đầy đủ và mã bí mật chỉ hiển thị một lần.</li>
+<li><b>Cấp quyền.</b> Trong Permissions, gán cho cả tài khoản và token vai trò có quyền <code>VM.Audit</code> trên các VM cần xem. Ví dụ, chọn PVEAuditor tại <code>/vms/101</code> để xem VM 101. Chỉ cấp thêm <code>VM.PowerMgmt</code> cho những VM cần bật hoặc tắt.</li>
+<li><b>Thêm cụm.</b> Trong ProxDesk, chọn Add → Proxmox cluster. Đặt tên cụm và nhập tên miền hoặc IPv4 của một node, ví dụ <code>pve.example.com</code>. Bỏ phần https:// và đường dẫn. Cổng HTTPS mặc định là <code>8006</code>.</li>
+<li><b>Nhập thông tin đăng nhập.</b> Dán ID đầy đủ, ví dụ <code>ops@pve!proxdesk</code>, vào Token ID và mã bí mật vào Secret. Nhập tên đăng nhập SSH mặc định. Giữ bật xác thực TLS và chọn tệp CA PEM nếu dùng CA nội bộ.</li>
+<li><b>Chọn Test and save.</b> Mở rộng cụm rồi chọn node để xem VM. Nếu danh sách trống, kiểm tra quyền của cả tài khoản và token rồi nhấn làm mới. Chọn dấu ba chấm cạnh VM đang chạy để cấu hình SSH.</li></ol>
+<p>Cấu hình cập nhật tự động tại Settings → Updates. Xem <a href="https://github.com/ryanit-sys/proxdesk#readme">hướng dẫn đầy đủ ↗</a>.</p></section>
+</main>
+<footer class="end">ProxDesk · Dự án độc lập, không trực thuộc Proxmox Server Solutions GmbH.<a href="https://github.com/ryanit-sys/proxdesk/issues">Báo lỗi ↗</a></footer>
+<script>
+document.querySelectorAll('.language a').forEach(a=>a.onclick=()=>{a.hash=location.hash});
+const tabs=document.querySelectorAll('button');
+tabs.forEach((button,i)=>button.onclick=()=>{tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));document.querySelector('#web').classList.toggle('on',!i);document.querySelector('#db').classList.toggle('on',!!i);document.querySelector('#term').hidden=!!i;document.querySelector('#second').hidden=!i;});
+</script></body></html>
