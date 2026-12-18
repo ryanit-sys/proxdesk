@@ -24,3 +24,6 @@ Two concurrent SSH sessions used existing login profiles and previously trusted 
 - Ctrl+A, Ctrl+K and Ctrl+Y edited a Bash command. Ctrl+C interrupted sleep. Ctrl+Shift+1 and Ctrl+Shift+2 changed tabs. Ctrl+Shift+F and Esc focused search and returned to SSH. Escape leakage was fixed and both exit commands then succeeded.
 - The Windows test clipboard marker was replaced with the prior text. A follow-up SSH check found no remaining test directories. No VM configuration, profile secrets or known_hosts entries were changed.
 - Native Rust tests passed. The two opt-in fixture tests were not repeated for this build. Real SSH tests used simulated GUI input events rather than physical keystrokes.
+## Installer check for 1.5.1
+
+A disposable Rust executable launched the embedded Windows PowerShell installer using the public 1.5.0 asset. The test confirmed a deliberately incorrect SHA-256 left the executable unchanged. A matching digest installed the downloaded file and preserved the original executable in the backup.

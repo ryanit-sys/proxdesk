@@ -1,4 +1,4 @@
-# ProxDesk 1.5 • Native Windows desktop
+# ProxDesk 1.5.1 • Native Windows desktop
 
 [Website](https://ryanit-sys.github.io/proxdesk/) · [Download for Windows x64](https://github.com/ryanit-sys/proxdesk/releases/latest/download/ProxDesk.exe) · [Release notes](https://github.com/ryanit-sys/proxdesk/releases)
 
