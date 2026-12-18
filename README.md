@@ -1,6 +1,8 @@
 # ProxDesk 1.6.0 • Native Windows desktop
 
-[Website](https://ryanit-sys.github.io/proxdesk/) · [Download for Windows x64](https://github.com/ryanit-sys/proxdesk/releases/latest/download/ProxDesk.exe) · [Release notes](https://github.com/ryanit-sys/proxdesk/releases)
+[Website](https://ryanit-sys.github.io/proxdesk/) · [Download for Windows x64](https://github.com/ryanit-sys/proxdesk/releases/download/v1.6.0/ProxDesk-1.6.exe) · [Release notes](https://github.com/ryanit-sys/proxdesk/releases) · [Rate ProxDesk](https://ryanit-sys.github.io/proxdesk/#rate)
+
+ProxDesk is open source under the [MIT License](LICENSE). Third-party components retain their [respective licenses](THIRD-PARTY-NOTICES.txt).
 
 Run ProxDesk.exe on Windows x64 with OpenGL support, Windows OpenSSH Client, ConPTY and curl.exe. The desktop UI uses Rust, eframe/egui and the vt100 terminal parser. No Edge, browser, WebView, HTML or local HTTP server is used. Proxmox API requests still use HTTPS. The app uses Windows fonts and a bundled icon.
 

@@ -95,6 +95,7 @@ function language(value){
   document.title=tr('ProxDesk — Proxmox & SSH for Windows','ProxDesk — Quản lý Proxmox và SSH trên Windows');
   document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===lang)));
   try{localStorage.setItem('proxdesk-lang',lang)}catch{}
+  renderReviews();
   render();
 }
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{
@@ -103,4 +104,47 @@ document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{
   history.replaceState(null,'',url);
   language(b.dataset.lang);
 });
+const reviews = new Map();
+let selected=0, reviewState='loading';
+function paintStars(n){
+  [...$('#stars').children].forEach((b,i)=>{
+    b.classList.toggle('lit',i<n);
+    b.setAttribute('aria-pressed',String(i+1===selected));
+    b.setAttribute('aria-label',(i+1)+' / 5');
+  });
+}
+function renderReviews(){
+  paintStars(selected);
+  const n=reviews.size;
+  const average=n?([...reviews.values()].reduce((a,b)=>a+b,0)/n).toLocaleString(lang,{minimumFractionDigits:1,maximumFractionDigits:1}):0;
+  $('#score').textContent=reviewState==='loading'?'…':reviewState==='error'?tr('Ratings unavailable','Chưa tải được đánh giá'):
+    n?average+' / 5 ★ · '+n+tr(n===1?' review':' reviews',' đánh giá'):tr('No reviews yet','Chưa có đánh giá');
+  if(selected){
+    const params=new URLSearchParams({title:'[ProxDesk rating] '+selected+'/5',body:tr('I rate ProxDesk ','Tôi đánh giá ProxDesk ')+selected+'/5.'});
+    $('#review').href='https://github.com/ryanit-sys/proxdesk/issues/new?'+params;
+    $('#review').setAttribute('aria-disabled','false');
+  }
+}
+for(let i=1;i<=5;i++){
+  const b=button($('#stars'),'★',()=>{selected=i;renderReviews()});
+  b.onmouseenter=()=>paintStars(i);
+}
+$('#stars').onmouseleave=()=>paintStars(selected);
 language(lang);
+async function loadReviews(){
+  try{
+    for(let page=1;;page++){
+      const response=await fetch('https://api.github.com/repos/ryanit-sys/proxdesk/issues?state=all&sort=created&direction=desc&per_page=100&page='+page,{credentials:'omit'});
+      if(!response.ok)throw Error();
+      const items=await response.json();
+      for(const item of items){
+        const match=/^\[ProxDesk rating\] ([1-5])\/5$/.exec(item.title);
+        if(match&&!item.pull_request&&item.user?.type==='User'&&!reviews.has(item.user.id))reviews.set(item.user.id,Number(match[1]));
+      }
+      if(items.length<100)break;
+    }
+    reviewState='ready';
+  }catch{reviewState='error'}
+  renderReviews();
+}
+loadReviews();

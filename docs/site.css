@@ -35,6 +35,15 @@ summary{cursor:pointer;padding:2px 5px;border-radius:6px}
 .caption{line-height:1.6}
 dialog{width:min(350px,90vw);border:1px solid #365161;border-radius:15px;background:#111c2b;padding:24px}
 dialog::backdrop{background:#0008}dialog h3{margin:0}
+#rate{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+#rate p{max-width:480px;font-size:14px}
+#score,.rate-link,#stars .lit{color:#ffcf68}
+#score{margin-bottom:10px;font-size:18px}
+#stars{display:flex;margin-bottom:14px}
+#stars button{padding:0;width:44px;font-size:35px;line-height:1.3;background:none;border:0;color:#75869b}
+#review[aria-disabled=true]{opacity:.55;cursor:default}
+@media(max-width:820px){#rate{grid-template-columns:1fr}nav>a:first-child{display:none}}
+@media(max-width:480px){nav .rate-link{display:none}}
 dialog form{text-align:right}dialog button{padding:8px 15px;border-radius:8px}
 dialog button[value=ok]{background:#62ebcc;color:#072628}
 @media(max-width:560px){#tree{width:45%;font-size:12px;padding:8px 3px}.vm{padding-left:5px}.vm button{padding:0 3px}.node>summary{padding-left:10px}.window{font-size:11px}.language button{padding:5px 8px}.work{min-height:292px}.name:before{margin-right:3px}}
