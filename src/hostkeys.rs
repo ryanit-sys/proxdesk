@@ -113,14 +113,19 @@ fn scan(ip: &str, port: u16) -> R<Vec<(String, String)>> {
     Ok(keys)
 }
 fn current(path: &Path, h: &str) -> R<(Vec<u8>, Vec<usize>)> {
-    if !path.is_file() {
-        return Err("No user known_hosts file found".into());
+    if !path.try_exists()? {
+        return Ok((Vec::new(), Vec::new()));
     }
     let original = fs::read(path)?;
     let out = openssh("ssh-keygen")
         .args(["-F", h, "-f"])
         .arg(path)
         .output()?;
+    if !out.status.success()
+        && (out.status.code() != Some(1) || !out.stderr.is_empty() || !out.stdout.is_empty())
+    {
+        return Err("Could not inspect known_hosts. Check its contents and permissions.".into());
+    }
     let mut lines = vec![];
     for line in String::from_utf8(out.stdout)?
         .lines()
@@ -134,8 +139,8 @@ fn current(path: &Path, h: &str) -> R<(Vec<u8>, Vec<usize>)> {
             lines.push(n)
         }
     }
-    if lines.is_empty() {
-        return Err("No matching entry in the default user known_hosts file.".into());
+    if lines.is_empty() && out.status.success() {
+        return Err("Could not identify existing host key lines.".into());
     }
     let raw = std::str::from_utf8(&original)?;
     for n in &lines {
@@ -150,11 +155,39 @@ fn current(path: &Path, h: &str) -> R<(Vec<u8>, Vec<usize>)> {
     }
     Ok((original, lines))
 }
-fn replace(path: &Path, h: &str, key: &str, expected: &str) -> R<PathBuf> {
+fn replace(
+    path: &Path,
+    h: &str,
+    key: &str,
+    expected: &str,
+    reviewed: &[String],
+) -> R<Option<PathBuf>> {
     if fingerprint(key)? != expected || key.split_whitespace().next() != Some(h) {
         return Err("Fingerprint mismatch. No changes made.".into());
     }
     let (original, lines) = current(path, h)?;
+    if saved_keys(&original, &lines)? != reviewed {
+        return Err("Saved keys changed. Review again.".into());
+    }
+    if lines.is_empty() {
+        fs::create_dir_all(path.parent().ok_or("Missing SSH directory")?)?;
+        let mut options = fs::OpenOptions::new();
+        options.append(true);
+        if !path.try_exists()? {
+            options.create_new(true);
+        } else if fs::read(path)? != original {
+            return Err("known_hosts changed. Review again.".into());
+        }
+        let mut file = options.open(path)?;
+        let separator = if original.is_empty() || original.ends_with(b"\n") {
+            ""
+        } else {
+            "\n"
+        };
+        file.write_all(format!("{separator}{key}\n").as_bytes())?;
+        file.sync_all()?;
+        return Ok(None);
+    }
     let mut updated = Vec::new();
     for (i, line) in original.split_inclusive(|b| *b == 10).enumerate() {
         if !lines.contains(&(i + 1)) {
@@ -183,7 +216,14 @@ fn replace(path: &Path, h: &str, key: &str, expected: &str) -> R<PathBuf> {
         return Err("known_hosts changed. Review again.".into());
     }
     fs::rename(tmp, path)?;
-    Ok(backup)
+    Ok(Some(backup))
+}
+fn saved_keys(original: &[u8], lines: &[usize]) -> R<Vec<String>> {
+    let raw = std::str::from_utf8(original)?;
+    lines
+        .iter()
+        .map(|n| fingerprint(raw.lines().nth(n - 1).ok_or("Malformed host key")?))
+        .collect()
 }
 pub fn request(v: &Value) -> R<Value> {
     let t: Target = serde_json::from_value(v["target"].clone())?;
@@ -193,12 +233,7 @@ pub fn request(v: &Value) -> R<Value> {
     let (original, lines) = current(&path, &h)?;
     let keys = scan(&t.ip, t.port)?;
     if v["op"] == "review_key" {
-        let mut old = vec![];
-        for n in lines {
-            old.push(fingerprint(
-                std::str::from_utf8(&original)?.lines().nth(n - 1).unwrap(),
-            )?)
-        }
+        let old = saved_keys(&original, &lines)?;
         return Ok(
             json!({"old":old,"new":keys.iter().map(|(fp,k)|json!([k.split_whitespace().nth(1),fp])).collect::<Vec<_>>()}),
         );
@@ -208,9 +243,8 @@ pub fn request(v: &Value) -> R<Value> {
         .iter()
         .find(|(fp, _)| fp == expected)
         .ok_or("The server key changed after review. No changes made. Cancel and review again.")?;
-    Ok(json!(replace(&path, &h, key, expected)?
-        .display()
-        .to_string()))
+    let reviewed: Vec<String> = serde_json::from_value(v["old"].clone())?;
+    Ok(json!(replace(&path, &h, key, expected, &reviewed)?))
 }
 #[test]
 fn scoped_update() {
@@ -232,9 +266,25 @@ fn scoped_update() {
     let orig = format!("127.0.0.1 {}{h} {}", keys[0], keys[0]);
     fs::write(&path, &orig).unwrap();
     let key = format!("{h} {}", keys[1].trim());
-    assert!(replace(&path, &h, &key, "wrong").is_err());
+    let reviewed = vec![fingerprint(&keys[0]).unwrap()];
+    assert!(replace(&path, &h, &key, "wrong", &reviewed).is_err());
+    let fresh = dir.join("new-user/.ssh/known_hosts");
+    let fp = fingerprint(&key).unwrap();
+    assert!(current(&fresh, &h).unwrap().1.is_empty());
+    assert!(!fresh.exists());
+    assert!(replace(&fresh, &h, &key, &fp, &[]).unwrap().is_none());
+    assert_eq!(current(&fresh, &h).unwrap().1, vec![1]);
+    assert!(replace(&fresh, &h, &key, &fp, &[]).is_err());
+    let other = format!("localhost {}", keys[0].trim());
+    assert!(replace(&fresh, "localhost", &other, &reviewed[0], &[])
+        .unwrap()
+        .is_none());
+    assert_eq!(
+        fs::read_to_string(&fresh).unwrap(),
+        format!("{key}\n{other}\n")
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), orig);
-    let backup = replace(&path, &h, &key, &fingerprint(&key).unwrap()).unwrap();
+    let backup = replace(&path, &h, &key, &fp, &reviewed).unwrap().unwrap();
     assert_eq!(fs::read_to_string(backup).unwrap(), orig);
     assert_eq!(
         fs::read_to_string(&path).unwrap(),

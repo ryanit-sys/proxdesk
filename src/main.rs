@@ -269,7 +269,7 @@ fn start(t: Target, size: PtySize, auto: bool) -> R<Session> {
     cmd.args([
         "-tt",
         "-o",
-        "StrictHostKeyChecking=ask",
+        "StrictHostKeyChecking=yes",
         "-o",
         "ConnectTimeout=12",
         "-o",

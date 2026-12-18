@@ -774,7 +774,10 @@ impl Desk {
                 }
                 "replace_key" => {
                     if let Some(i) = idx {
-                        self.status = format!("Backup: {}", st(&data));
+                        self.status = data
+                            .as_str()
+                            .map(|p| format!("Backup: {p}"))
+                            .unwrap_or_else(|| "Host key saved".into());
                         self.reconnect(i)
                     }
                 }
@@ -806,14 +809,11 @@ impl Desk {
                     t.done = true;
                     s.done = true
                 }
-                if t.done
-                    && !t.pending
-                    && t.review.is_none()
-                    && t.screen
-                        .screen()
-                        .contents()
-                        .contains("REMOTE HOST IDENTIFICATION HAS CHANGED")
-                {
+                if t.done && !t.pending && t.review.is_none() && {
+                    let output = t.screen.screen().contents().replace(['\r', '\n'], "");
+                    output.contains("REMOTE HOST IDENTIFICATION HAS CHANGED")
+                        || output.contains("Host key verification failed")
+                } {
                     review.push(i)
                 }
             }
@@ -1652,7 +1652,7 @@ impl Desk {
                     ui.spinner();
                 } else {
                     retry = ui.button("Reconnect").clicked();
-                    review = ui.button("Replace host key").clicked()
+                    review = ui.button("Review host key").clicked()
                 }
             });
             if let Some(r) = &t.review {
@@ -1661,15 +1661,21 @@ impl Desk {
                 } else if let Some(fp) = r["new"][0][1].as_str() {
                     ui.colored_label(
                         rgb(0xe99c62),
-                        "Host key changed. Verify this fingerprint before trusting it.",
+                        if list(&r["old"]).is_empty(){"New SSH host. Verify this fingerprint with the server administrator."}else{"Host key changed. Verify this fingerprint before replacing the saved key."},
                     );
-                    ui.monospace(format!("{}   {fp}", st(&r["new"][0][0])));
+                    ui.monospace(format!(
+                        "{}  ·  port {}  ·  {}",
+                        st(&t.request["target"]["ip"]),
+                        t.request["target"]["port"],
+                        st(&r["new"][0][0])
+                    ));
+                    ui.monospace(fp);
                     if ui
                         .add_enabled(!t.pending, Button::new("Trust & Reconnect"))
                         .clicked()
                     {
                         trust = Some(
-                            json!({"op":"replace_key","tab":t.id,"target":t.request["target"],"expected":fp}),
+                            json!({"op":"replace_key","tab":t.id,"target":t.request["target"],"expected":fp,"old":r["old"]}),
                         );
                         t.pending = true
                     }

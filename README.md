@@ -1,6 +1,6 @@
-# ProxDesk 1.6.0 • Native Windows desktop
+# ProxDesk 1.6.1 • Native Windows desktop
 
-[Website](https://ryanit-sys.github.io/proxdesk/) · [Download for Windows x64](https://github.com/ryanit-sys/proxdesk/releases/download/v1.6.0/ProxDesk-1.6.exe) · [Release notes](https://github.com/ryanit-sys/proxdesk/releases) · [Rate ProxDesk](https://ryanit-sys.github.io/proxdesk/#rate)
+[Website](https://ryanit-sys.github.io/proxdesk/) · [Download for Windows x64](https://github.com/ryanit-sys/proxdesk/releases/latest/download/ProxDesk.exe) · [Release notes](https://github.com/ryanit-sys/proxdesk/releases) · [Rate ProxDesk](https://ryanit-sys.github.io/proxdesk/#rate)
 
 ProxDesk is open source under the [MIT License](LICENSE). Third-party components retain their [respective licenses](THIRD-PARTY-NOTICES.txt).
 
