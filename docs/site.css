@@ -13,3 +13,28 @@ nav .language a{display:inline-block;padding:4px 10px;font-size:13px;font-weight
 @media(max-width:720px){nav{gap:12px}nav>a:first-child{display:none}}
 @media(max-width:560px){nav>a:nth-child(3){display:none}.language a{padding:4px 7px}}
 @media(max-width:440px){nav>a:nth-child(2){display:none}}
+html[lang=en] [lang=vi],html[lang=vi] [lang=en]{display:none!important}
+.language button{padding:5px 10px;font-size:13px;font-weight:600;border:0;border-radius:7px}
+.language button[aria-pressed=true]{background:#26394b}
+.work{min-height:325px}
+#tree{width:36%;padding:12px 8px;font-size:13px;user-select:none}
+summary{cursor:pointer;padding:2px 5px;border-radius:6px}
+.cluster>summary{color:#62ebcc;font-weight:650}
+.node>summary{padding-left:16px}
+.vm{display:flex;align-items:center;padding-left:20px}
+.vm button,.tabs button{white-space:nowrap;touch-action:manipulation}
+.vm button{padding:0 5px;height:36px;border:0;border-radius:6px}
+.name{text-align:left;flex:1;color:#93a4b6}
+.name:before{content:"●";font-size:10px;margin-right:6px}
+.running .name{color:#edf5ff}.running .name:before,.power{color:#62ebcc}
+.power{width:34px}.running .power{color:#ffae87;font-size:16px}
+.vm:hover,summary:hover,.tabs button:hover,.vm button:hover{background:#23374c}
+.tabs{position:relative;overflow:auto;min-height:42px}
+.tabs button{padding:9px 7px}.tabs .close{border-right:1px solid #283950}
+#terminal{white-space:pre-wrap;overflow-wrap:anywhere}
+.caption{line-height:1.6}
+dialog{width:min(350px,90vw);border:1px solid #365161;border-radius:15px;background:#111c2b;padding:24px}
+dialog::backdrop{background:#0008}dialog h3{margin:0}
+dialog form{text-align:right}dialog button{padding:8px 15px;border-radius:8px}
+dialog button[value=ok]{background:#62ebcc;color:#072628}
+@media(max-width:560px){#tree{width:45%;font-size:12px;padding:8px 3px}.vm{padding-left:5px}.vm button{padding:0 3px}.node>summary{padding-left:10px}.window{font-size:11px}.language button{padding:5px 8px}.work{min-height:292px}.name:before{margin-right:3px}}
